@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Este es mi primer laboratorio de Linux. Lo hice en un servidor Ubuntu sin interfaz gráfica, que es como se trabaja en la mayoría de servidores de un data center: solo con la terminal. El objetivo fue aprender a ubicarme en el sistema, recorrer sus carpetas principales, leer permisos e interpretar los errores más comunes antes de pasar a tareas de administración.
+Este proyecto reúne mis primeros laboratorios de Linux: navegación por el sistema de archivos y manejo de archivos y carpetas. Los hice en un servidor Ubuntu sin interfaz gráfica, que es como se trabaja en la mayoría de servidores de un data center: solo con la terminal. El objetivo fue aprender a ubicarme en el sistema, leer permisos, interpretar los errores más comunes y crear, copiar, mover y borrar archivos de forma segura antes de pasar a tareas de administración.
 
 **Entorno:** VirtualBox 7.2, Ubuntu Server 26.04 LTS sin entorno gráfico, 2 GB de RAM, red NAT y acceso por consola.
 
@@ -114,6 +114,42 @@ man ls
 
 Para encontrar la opción que ordena por tamaño no usé internet: abrí el manual de `ls`, busqué con `/-S`, avancé con `n` hasta la descripción de la opción y salí con `q`. Muchos servidores no tienen acceso a internet, así que saber consultar la documentación local es necesario.
 
+### 8. Crear una estructura de carpetas y archivos
+
+```
+mkdir -p examen/servidores/web examen/servidores/db
+touch examen/servidores/db/estado.txt examen/servidores/web/estado.txt
+ls -R examen
+```
+
+![Crear estructura](img/08-crear-estructura.png)
+
+Con `-p`, `mkdir` crea toda la ruta, incluidas las carpetas intermedias que todavía no existen. Sin esa opción falla con `No such file or directory`. Tanto `mkdir` como `touch` aceptan varios argumentos, así que cada parte se resuelve con un solo comando. `ls -R` muestra el contenido de cada subcarpeta para verificar el resultado.
+
+### 9. Respaldo de una carpeta completa
+
+```
+cp -r examen examen-backup
+ls -R examen-backup
+ls -R examen
+```
+
+![Respaldo con cp](img/09-respaldo-cp.png)
+
+`cp` no copia carpetas por defecto. Con `-r` (recursivo) copia la carpeta con todo su contenido. Para verificar el respaldo, listé la copia y el original uno debajo del otro y comprobé que tienen la misma estructura.
+
+### 10. Borrado seguro
+
+```
+ls -R examen-backup/
+rm -ir examen-backup/
+ls
+```
+
+![Borrado seguro](img/11-borrado-seguro.png)
+
+`rm` borra sin papelera y sin pedir confirmación. Por eso sigo tres pasos: reviso el contenido antes de borrar, uso `-i` para confirmar cada elemento y verifico al final que solo desapareció lo que quería borrar. La salida muestra cómo `rm -r` borra de adentro hacia afuera: primero los archivos, después las subcarpetas y al final la carpeta principal, porque una carpeta solo puede eliminarse cuando está vacía.
+
 ## Problemas resueltos
 
 **Opción mal escrita sin mensaje de error.** Escribí `ls -1` (el número uno) en lugar de `ls -l` (la letra ele). No apareció ningún error porque `-1` también es una opción válida: lista un archivo por línea. Me di cuenta porque esperaba ver permisos y solo salieron nombres. Aprendí a comparar siempre el resultado con lo que esperaba obtener.
@@ -124,8 +160,15 @@ Para encontrar la opción que ordena por tamaño no usé internet: abrí el manu
 
 **Ruta relativa desde el lugar equivocado.** Ejecuté `cd var` estando en mi carpeta personal y recibí `No such file or directory`. Una ruta relativa busca dentro de la carpeta actual, y `var` está en la raíz. La solución era subir primero con `cd ..` o usar la ruta absoluta `/var`.
 
+**Comando distinto al planificado.** Al renombrar `estado.txt` a `estado-db.txt`, escribí mal la ruta de destino y el archivo terminó un nivel más arriba, en `servidores` en lugar de `db`. `mv` puede mover y renombrar en un mismo paso, así que no apareció ningún error. Lo detecté al revisar con `ls -R` y lo corregí con otro `mv`. Ahora comparo lo que voy a ejecutar con lo que había planificado antes de presionar Enter.
+
+![Corrección de mv](img/10-mv-correccion.png)
+
+**Borrar sin conocer el comando.** Durante la práctica usé `rm` antes de haberlo estudiado y eliminé un archivo que quería renombrar. Como no hay papelera, no había forma de recuperarlo desde la terminal; por suerte era una copia vacía. Desde entonces uso `rm -i`, reviso con `ls` lo que voy a borrar y no ejecuto un comando que no entiendo.
+
 ## Qué mejoraría
 
 - Verificar el resultado de cada comando antes de pasar al siguiente, no solo ejecutarlo.
 - Practicar más la lectura de permisos en archivos y carpetas que no conozco.
+- Usar `-i` con `cp`, `mv` y `rm` cuando trabajo en carpetas con información importante, porque los tres sobrescriben o borran sin avisar.
 - En el próximo laboratorio, conectarme por SSH desde Windows para trabajar con más comodidad y poder copiar la salida de los comandos.
