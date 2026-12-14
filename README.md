@@ -8,7 +8,7 @@ Cada proyecto incluye contexto, comandos ejecutados, capturas, problemas resuelt
 
 | # | Proyecto | Área | Estado |
 |---|----------|------|--------|
-| 01 | [Fundamentos de Linux por línea de comandos](01-linux-fundamentos/) | Linux | En progreso |
+| 01 | [Fundamentos de Linux por línea de comandos](01-linux-fundamentos/) | Linux | Completado |
 
 ## Laboratorio
 
