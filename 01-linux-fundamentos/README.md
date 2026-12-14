@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Este proyecto reúne mis primeros laboratorios de Linux: navegación por el sistema de archivos y manejo de archivos y carpetas. Los hice en un servidor Ubuntu sin interfaz gráfica, que es como se trabaja en la mayoría de servidores de un data center: solo con la terminal. El objetivo fue aprender a ubicarme en el sistema, leer permisos, interpretar los errores más comunes y crear, copiar, mover y borrar archivos de forma segura antes de pasar a tareas de administración.
+Este proyecto reúne mis primeros laboratorios de Linux: navegación por el sistema de archivos, manejo de archivos y carpetas, y lectura y edición de archivos, incluidos los logs del sistema. Los hice en un servidor Ubuntu sin interfaz gráfica, que es como se trabaja en la mayoría de servidores de un data center: solo con la terminal. El objetivo fue aprender a ubicarme en el sistema, leer permisos, interpretar errores, manejar archivos de forma segura y revisar logs como primer paso para diagnosticar un incidente.
 
 **Entorno:** VirtualBox 7.2, Ubuntu Server 26.04 LTS sin entorno gráfico, 2 GB de RAM, red NAT y acceso por consola.
 
@@ -69,7 +69,7 @@ ls -lhS /var/log
 
 ![Logs por tamaño](img/04-logs-por-tamano.png)
 
-La opción `-S` ordena los archivos de mayor a menor. El log más grande es `syslog`, con 1.2 MB, porque registra la actividad general del sistema. Este comando sirve como primer paso cuando un disco se está llenando y hay que encontrar qué archivo está creciendo.
+La opción `-S` ordena los archivos de mayor a menor. El log más grande es `syslog`, porque registra la actividad general del sistema. Este comando sirve como primer paso cuando un disco se está llenando y hay que encontrar qué archivo está creciendo.
 
 ### 5. Permisos de archivos sensibles
 
@@ -150,6 +150,57 @@ ls
 
 `rm` borra sin papelera y sin pedir confirmación. Por eso sigo tres pasos: reviso el contenido antes de borrar, uso `-i` para confirmar cada elemento y verifico al final que solo desapareció lo que quería borrar. La salida muestra cómo `rm -r` borra de adentro hacia afuera: primero los archivos, después las subcarpetas y al final la carpeta principal, porque una carpeta solo puede eliminarse cuando está vacía.
 
+### 11. Crear y editar un archivo con nano
+
+```
+nano incidente-001.txt
+```
+
+![Edición con nano](img/12-nano-editar.png)
+
+`nano` es un editor de texto que funciona dentro de la terminal. Si el archivo no existe, lo crea. Guardé con `Ctrl + O` y salí con `Ctrl + X`. Mientras hay cambios sin guardar, nano muestra un asterisco junto al nombre del archivo.
+
+### 12. Ver el contenido y el tamaño
+
+```
+ls -l incidente-001.txt
+cat incidente-001.txt
+```
+
+![Contenido del archivo](img/13-cat-incidente.png)
+
+`cat` muestra el contenido completo de un archivo corto, y `ls -l` su tamaño. El archivo pasó de 0 bytes a 95 bytes al escribirle texto: cada carácter, incluidos los saltos de línea, ocupa un byte.
+
+### 13. Monitorear un log en vivo
+
+```
+tail -f /var/log/auth.log
+```
+
+![auth.log en vivo](img/14-auth-log-en-vivo.png)
+
+Dejé abierto el log de autenticación con `tail -f`, que muestra cada línea nueva en el momento en que se escribe. Desde una segunda consola virtual (`Ctrl + Alt + F2`) inicié sesión con una contraseña incorrecta a propósito, después con la correcta, y cerré la sesión. El log registró toda la secuencia en orden:
+
+| Evento | Línea del log |
+|--------|---------------|
+| Contraseña incorrecta | `password check failed` y `FAILED LOGIN 1 FROM tty2` |
+| Inicio de sesión correcto | `session opened for user` |
+| Cierre de sesión | `session closed` y `Removed session 4` |
+
+Un intento fallido aislado es normal. Lo que indica un posible ataque de fuerza bruta es un patrón: muchos fallos seguidos en poco tiempo. Ese es el tipo de evento que vigila una herramienta como Wazuh. Las horas del log están en UTC, por eso es importante que el servidor tenga la hora sincronizada.
+
+También observé la rotación de logs: el sistema renombra el log anterior como `auth.log.1` y empieza uno nuevo, para que los archivos no llenen el disco. Si un evento antiguo no aparece en `auth.log`, hay que buscarlo en los archivos rotados.
+
+### 14. Buscar en un archivo largo
+
+```
+less /etc/services
+```
+
+![Búsqueda en less](img/15-less-snmp.png)
+
+`less` abre un archivo largo en un visor donde puedo avanzar, retroceder y buscar sin modificar nada. Busqué `/snmp` y confirmé que SNMP usa el puerto 161/udp y que las alertas (`snmp-trap`) llegan por el 162/udp. Son los puertos que usa una herramienta de monitoreo como Zabbix.
+
 ## Problemas resueltos
 
 **Opción mal escrita sin mensaje de error.** Escribí `ls -1` (el número uno) en lugar de `ls -l` (la letra ele). No apareció ningún error porque `-1` también es una opción válida: lista un archivo por línea. Me di cuenta porque esperaba ver permisos y solo salieron nombres. Aprendí a comparar siempre el resultado con lo que esperaba obtener.
@@ -164,11 +215,13 @@ ls
 
 ![Corrección de mv](img/10-mv-correccion.png)
 
-**Borrar sin conocer el comando.** Durante la práctica usé `rm` antes de haberlo estudiado y eliminé un archivo que quería renombrar. Como no hay papelera, no había forma de recuperarlo desde la terminal; por suerte era una copia vacía. Desde entonces uso `rm -i`, reviso con `ls` lo que voy a borrar y no ejecuto un comando que no entiendo.
+**Leer una carpeta en lugar de un archivo.** Ejecuté `tail -n 15 /var/log` y recibí un error, porque `/var/log` es una carpeta y `tail` lee archivos. El log que buscaba era `/var/log/syslog`, dentro de esa carpeta.
+
+**Revisar el log equivocado.** Para buscar inicios de sesión pensé primero en `syslog`, el log general. Los eventos de autenticación se registran en `/var/log/auth.log`. Saber qué log revisar para cada tipo de evento ahorra tiempo durante un incidente.
 
 ## Qué mejoraría
 
 - Verificar el resultado de cada comando antes de pasar al siguiente, no solo ejecutarlo.
-- Practicar más la lectura de permisos en archivos y carpetas que no conozco.
+- Al reportar un evento, incluir siempre la hora exacta y su zona horaria.
 - Usar `-i` con `cp`, `mv` y `rm` cuando trabajo en carpetas con información importante, porque los tres sobrescriben o borran sin avisar.
 - En el próximo laboratorio, conectarme por SSH desde Windows para trabajar con más comodidad y poder copiar la salida de los comandos.
